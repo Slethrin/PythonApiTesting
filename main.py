@@ -83,9 +83,14 @@ def proxyAPICallForTest(payload: dict):
                 for f in files.values():
                     f.close()
 
+            try:
+                body = response.json()
+            except ValueError:
+                body = response.text
+
             return {
                 "status_code": response.status_code,
-                "body": response.text
+                "body": body
             }
 
         except Exception as e:
@@ -103,3 +108,4 @@ async def api_action(request: Request):
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000)
+
