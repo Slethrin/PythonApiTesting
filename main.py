@@ -5,12 +5,7 @@ import uvicorn
 app = FastAPI()
 
 
-def handle_api_action(payload: dict):
-    """
-    Handles an API action based on 'action' key.
-    If action = 'Call' → performs the HTTP request.
-    If action = 'Add' → prints the payload.
-    """
+def proxyAPICallForTest(payload: dict):
 
     action = payload.get("action", "").capitalize()
 
@@ -90,7 +85,7 @@ def handle_api_action(payload: dict):
 
             return {
                 "status_code": response.status_code,
-                "body": response
+                "body": response.text
             }
 
         except Exception as e:
@@ -100,12 +95,11 @@ def handle_api_action(payload: dict):
         return {"error": "Invalid action — use 'Call' or 'Add'."}
 
 
-@app.post("/api/action")
+@app.post("/api/proxyAPICallForTest")
 async def api_action(request: Request):
     payload = await request.json()
-    return handle_api_action(payload)
+    return proxyAPICallForTest(payload)
 
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000)
-
