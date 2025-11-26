@@ -90,8 +90,7 @@ def handle_api_action(payload: dict):
 
             return {
                 "status_code": response.status_code,
-                "headers": dict(response.headers),
-                "body": response.text
+                "body": response
             }
 
         except Exception as e:
@@ -109,3 +108,4 @@ async def api_action(request: Request):
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000)
+
