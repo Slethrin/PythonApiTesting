@@ -1,26 +1,29 @@
+from fastapi import FastAPI, Request
 import requests
+import uvicorn
+
+app = FastAPI()
+
 
 def handle_api_action(payload: dict):
     """
     Handles an API action based on 'action' key.
-    If action = 'Call' → makes the HTTP request.
+    If action = 'Call' → performs the HTTP request.
     If action = 'Add' → prints the payload.
     """
 
     action = payload.get("action", "").capitalize()
 
-    # If action is ADD → just print
+    # ADD → just print payload
     if action == "Add":
-        print("Action = Add")
-        print("Payload received:")
-        print(payload)
-        return {"message": "Payload printed", "payload": payload}
+        return {
+            "message": "Payload received",
+            "payload": payload
+        }
 
-    # If action is CALL → perform API request
+    # CALL → perform the request
     elif action == "Call":
-        print("Action = Call")
 
-        # Extract request info
         url = payload.get("url")
         method = payload.get("method", "GET").upper()
 
@@ -34,24 +37,22 @@ def handle_api_action(payload: dict):
         verify_ssl = payload.get("verify_ssl", True)
         allow_redirects = payload.get("allow_redirects", True)
 
-        # Auth handling
+        # Auth
         auth = None
-        if payload.get("auth"):
-            if payload["auth"].get("type") == "basic":
-                auth = (
-                    payload["auth"].get("username"),
-                    payload["auth"].get("password")
-                )
+        if payload.get("auth") and payload["auth"].get("type") == "basic":
+            auth = (
+                payload["auth"].get("username"),
+                payload["auth"].get("password")
+            )
 
-        # Bearer token auto-append
-        bearer = payload.get("bearer_token")
-        if bearer:
-            headers["Authorization"] = f"Bearer {bearer}"
+        # Bearer token
+        if payload.get("bearer_token"):
+            headers["Authorization"] = f"Bearer {payload['bearer_token']}"
 
         # Proxy
         proxies = payload.get("proxy", None)
 
-        # SSL certificates
+        # Cert
         cert = None
         if payload.get("cert"):
             cert = (
@@ -59,13 +60,10 @@ def handle_api_action(payload: dict):
                 payload["cert"].get("key_file")
             )
 
-        # File upload (convert file path into a file stream)
+        # Files
         files = None
         if payload.get("files"):
-            files = {
-                key: open(path, "rb")
-                for key, path in payload["files"].items()
-            }
+            files = {k: open(v, "rb") for k, v in payload["files"].items()}
 
         try:
             response = requests.request(
@@ -85,7 +83,7 @@ def handle_api_action(payload: dict):
                 cert=cert
             )
 
-            # Close file handlers if any
+            # Close files
             if files:
                 for f in files.values():
                     f.close()
@@ -100,4 +98,14 @@ def handle_api_action(payload: dict):
             return {"error": str(e)}
 
     else:
-        return {"error": "Unknown action. Use 'Call' or 'Add'"}
+        return {"error": "Invalid action — use 'Call' or 'Add'."}
+
+
+@app.post("/api/action")
+async def api_action(request: Request):
+    payload = await request.json()
+    return handle_api_action(payload)
+
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000)
