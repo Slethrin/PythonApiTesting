@@ -1,10 +1,13 @@
-from fastapi import FastAPI, Request,Query
+from fastapi import FastAPI, Request, Query
 import requests
 import uvicorn
+import os
+from pytube import Playlist, YouTube
 
 app = FastAPI()
 
 
+# ================== PROXY FUNCTION ====================
 def proxyAPICallForTest(payload: dict):
 
     action = payload.get("action", "").capitalize()
@@ -100,42 +103,58 @@ def proxyAPICallForTest(payload: dict):
         return {"error": "Invalid action — use 'Call' or 'Add'."}
 
 
+# ================== DOWNLOAD PLAYLIST ====================
 def download_playlist(playlist_url, output_path="downloads"):
-    # Create folder if not exists
-    if not os.path.exists(output_path):
-        os.makedirs(output_path)
 
-    print(f"Fetching playlist...")
-    playlist = Playlist(playlist_url)
+    try:
+        if not os.path.exists(output_path):
+            os.makedirs(output_path)
 
-    print(f"Found {len(playlist.video_urls)} videos.")
-    
-    for index, video_url in enumerate(playlist.video_urls, start=1):
-        try:
-            print(f"\n[{index}/{len(playlist.video_urls)}] Downloading: {video_url}")
-            yt = YouTube(video_url)
+        playlist = Playlist(playlist_url)
 
-            stream = yt.streams.get_highest_resolution()
-            stream.download(output_path)
+        results = {
+            "total_videos": len(playlist.video_urls),
+            "downloaded": [],
+            "errors": []
+        }
 
-            print(f"Downloaded: {yt.title}")
+        for index, video_url in enumerate(playlist.video_urls, start=1):
+            try:
+                yt = YouTube(video_url)
+                stream = yt.streams.get_highest_resolution()
+                filepath = stream.download(output_path)
 
-        except Exception as e:
-            print(f"Error downloading {video_url}: {e}")
+                results["downloaded"].append({
+                    "index": index,
+                    "title": yt.title,
+                    "path": filepath
+                })
 
-    print("\nAll downloads completed!")
+            except Exception as e:
+                results["errors"].append({
+                    "index": index,
+                    "url": video_url,
+                    "error": str(e)
+                })
 
+        return results
+
+    except Exception as e:
+        return {"error": str(e)}
+
+
+# ================== ROUTES ====================
 @app.post("/api/proxyAPICallForTest")
-async def api_action(request: Request):
+async def proxy_route(request: Request):
     payload = await request.json()
     return proxyAPICallForTest(payload)
-    
+
+
 @app.get("/api/download_playlist")
-async def api_action(playlist_url: str = Query(...)):
+async def playlist_route(playlist_url: str = Query(...)):
     return download_playlist(playlist_url)
 
+
+# ================== START SERVER ====================
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000)
-
-
-
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
