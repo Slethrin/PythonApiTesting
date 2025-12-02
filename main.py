@@ -100,12 +100,41 @@ def proxyAPICallForTest(payload: dict):
         return {"error": "Invalid action — use 'Call' or 'Add'."}
 
 
+def download_playlist(playlist_url, output_path="downloads"):
+    # Create folder if not exists
+    if not os.path.exists(output_path):
+        os.makedirs(output_path)
+
+    print(f"Fetching playlist...")
+    playlist = Playlist(playlist_url)
+
+    print(f"Found {len(playlist.video_urls)} videos.")
+    
+    for index, video_url in enumerate(playlist.video_urls, start=1):
+        try:
+            print(f"\n[{index}/{len(playlist.video_urls)}] Downloading: {video_url}")
+            yt = YouTube(video_url)
+
+            stream = yt.streams.get_highest_resolution()
+            stream.download(output_path)
+
+            print(f"Downloaded: {yt.title}")
+
+        except Exception as e:
+            print(f"Error downloading {video_url}: {e}")
+
+    print("\nAll downloads completed!")
+
 @app.post("/api/proxyAPICallForTest")
 async def api_action(request: Request):
     payload = await request.json()
     return proxyAPICallForTest(payload)
-
+    
+@app.get("/api/download_playlist")
+async def api_action(playlist_url: str = Query(...)):
+    return download_playlist(playlist_url)
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000)
+
 
